@@ -70,6 +70,7 @@ tr.done input.n{border-color:var(--green)}
 .row button{flex:1}
 .btn{height:46px;border-radius:10px;border:0;font-size:15px;font-weight:700;background:#2c2c31;color:var(--txt)}
 .btn.red{background:var(--red);color:#fff}
+.sheet textarea{width:100%;height:90px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:14px;padding:8px}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:14px}
 .sw input{width:24px;height:24px}
 .sug{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -185,10 +186,14 @@ function post(p){
   }
   queue.push(p);LS.set('fp24_queue',queue);flush();
 }
-let flushing=false;
-async function flush(){
-  if(flushing||!settings.gasUrl)return;
-  flushing=true;
+let flushP=null;
+function flush(){
+  if(!settings.gasUrl)return Promise.resolve();
+  if(flushP)return flushP;
+  flushP=doFlush().finally(()=>{flushP=null});
+  return flushP;
+}
+async function doFlush(){
   while(queue.length){
     try{
       setSync('送信中…');
@@ -198,7 +203,6 @@ async function flush(){
       queue.shift();LS.set('fp24_queue',queue);
     }catch(err){setSync('未送信 '+queue.length+'件（オフライン）');break}
   }
-  flushing=false;
   if(!queue.length)setSync('同期済み');
 }
 async function load(force){
@@ -213,11 +217,35 @@ async function load(force){
       const loc=findEx(e.id);
       if(!e.setLogs&&loc&&Array.isArray(loc.setLogs)&&loc.setLogs.some(s=>s.done||s.r!==''))e.setLogs=loc.setLogs;
     }
+    apiVersion=Number(data.apiVersion)||1;
+    delete data.apiVersion;
     menu=data;view=data.activeDay||data.dayList[0].key;saveMenu();render();
     setSync(queue.length?'未送信 '+queue.length+'件':'同期済み');
   }catch(err){setSync('読込失敗（端末データで表示中）')}
 }
 window.addEventListener('online',flush);
+
+/* ========== Claudeが置いたメニュー変更（changes.json）を自動適用 ========== */
+let apiVersion=0;
+async function pullChanges(){
+  try{
+    const res=await fetch('changes.json?t='+Date.now(),{cache:'no-store'});
+    if(!res.ok)return;
+    const j=await res.json();
+    const applied=LS.get('fp24_applied',[]);
+    const pending=(j.changes||[]).filter(c=>c&&c.id&&c.change&&!applied.includes(c.id));
+    if(!pending.length)return;
+    if(settings.gasUrl&&apiVersion<2){setSync('⚠ GASの更新が必要です（メニュー変更が保留中）');return}
+    for(const c of pending){
+      applyLocal(c.change);
+      if(settings.gasUrl)post({action:'applyMenu',change:c.change});
+      applied.push(c.id);
+    }
+    LS.set('fp24_applied',applied);
+    if(settings.gasUrl){await flush();await load(true)}
+    setSync('メニューを更新しました');
+  }catch(e){}
+}
 
 /* ========== 描画 ========== */
 function render(){
@@ -461,6 +489,47 @@ $('#doneBtn').onclick=()=>{
   };
 };
 
+/* ========== メニュー構成の変更（変更コード） ========== */
+function applyLocal(change){
+  let up=0,rm=0;
+  const removeIds=(change.remove||[]).map(String);
+  menu.dayList.forEach(d=>{
+    const before=d.exercises.length;
+    d.exercises=d.exercises.filter(e=>!removeIds.includes(e.id));
+    rm+=before-d.exercises.length;
+  });
+  (change.upsert||[]).forEach(it=>{
+    if(!it||!it.id)return;
+    let ex=findEx(it.id);
+    const dayKey=String(it.day||'').toLowerCase();
+    if(ex){
+      const cur=menu.dayList.find(d=>d.exercises.includes(ex));
+      if(dayKey&&cur&&cur.key!==dayKey){
+        cur.exercises=cur.exercises.filter(e=>e!==ex);
+        const nd=menu.dayList.find(d=>d.key===dayKey);if(nd)nd.exercises.push(ex);
+      }
+      if(it.order!=null)ex.order=Number(it.order);
+      if(it.name!=null)ex.name=String(it.name);
+      if(it.reps!=null)ex.reps=String(it.reps);
+      if(it.sets!=null){ex.sets=Number(it.sets);ex.setLogs=null}
+      if(it.rest!=null)ex.rest=Number(it.rest);
+      if(it.warmup!=null)ex.warmup=String(it.warmup);
+      if(it.floor!=null)ex.floorAfter=String(it.floor);
+      if(it.setWeight&&it.weight!=null)ex.weight=Number(it.weight);
+      ex.updated=true;
+    }else{
+      const d=menu.dayList.find(x=>x.key===dayKey);if(!d)return;
+      d.exercises.push({id:it.id,order:Number(it.order)||99,name:String(it.name||''),weight:Number(it.weight)||0,
+        reps:String(it.reps||''),sets:Number(it.sets)||3,rest:Number(it.rest)||60,warmup:String(it.warmup||''),
+        floorAfter:String(it.floor||''),updated:true,setLogs:null});
+    }
+    up++;
+  });
+  menu.dayList.forEach(d=>d.exercises.sort((a,b)=>a.order-b.order));
+  saveMenu();render();
+  return {up,rm};
+}
+
 /* ========== モーダル・設定 ========== */
 function openModal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false}
 function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
@@ -473,6 +542,9 @@ $('#setBtn').onclick=()=>{
     <input type="url" id="gasIn" value="${esc(settings.gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="off" autocorrect="off">
     <div class="sw"><span>休憩タップでショートカット「筋トレタイマー」も起動</span><input type="checkbox" id="scIn" ${settings.shortcut?'checked':''}></div>
     <div class="row"><button class="btn red" id="saveSet">保存して同期</button></div>
+    <label>メニュー変更コード（Claudeが出したコードを貼り付け）</label>
+    <textarea id="chgIn" placeholder='{"remove":[...],"upsert":[...]}'></textarea>
+    <div class="row"><button class="btn red" id="chgBtn">メニュー変更を適用</button></div>
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
@@ -484,6 +556,19 @@ $('#setBtn').onclick=()=>{
     await flush();await load(true);
   };
   $('#reloadBtn').onclick=async()=>{closeModal();await flush();await load(true)};
+  $('#chgBtn').onclick=async()=>{
+    let change;
+    try{
+      const raw=$('#chgIn').value;
+      change=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1));
+      if(!change||(!Array.isArray(change.upsert)&&!Array.isArray(change.remove)))throw 0;
+    }catch(e){alert('コードを読み取れませんでした。全部コピーできているか確認してください。');return}
+    const n=applyLocal(change);
+    if(!confirm(`${n.up}種目を追加・更新、${n.rm}種目を削除しました。スプレッドシートにも反映します。`))return;
+    closeModal();
+    post({action:'applyMenu',change});
+    await flush();await load(true);
+  };
   $('#resetBtn').onclick=()=>{
     if(!confirm('端末の記録・メニューを初期状態に戻します（スプレッドシートは消えません）'))return;
     menu=buildDefault();best={};queue=[];view=menu.activeDay;
@@ -505,7 +590,7 @@ $('#setBtn').onclick=()=>{
 
 /* ========== 起動 ========== */
 render();
-flush().then(()=>load(false));
+flush().then(()=>load(false)).then(pullChanges);
 </script>
 </body>
 </html>
