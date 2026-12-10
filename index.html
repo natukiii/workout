@@ -65,6 +65,16 @@ tr.done input.n{border-color:var(--green)}
 .sheet h3{margin:0 0 8px}
 .sheet h4{margin:16px 0 4px}
 .sheet label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+#dayInfo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.editbtn{flex:none;border:1px solid var(--line);background:#26262a;color:var(--txt);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700}
+.editbtn.on{background:var(--red);border-color:var(--red);color:#fff}
+.erow{display:flex;gap:6px;margin-top:10px}
+.erow button{flex:1;height:40px;border-radius:8px;border:1px solid var(--line);background:#26262a;color:var(--txt);font-size:15px}
+.erow button:disabled{opacity:.3}
+.erow .del{flex:none;width:52px;color:#ef9a9a}
+.addbtn{display:block;width:calc(100% - 24px);margin:12px;height:50px;border-radius:12px;border:2px dashed #444;background:none;color:var(--txt);font-size:15px;font-weight:700}
+.sheet input[type=text],.sheet input.f{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:16px;padding:0 10px}
+.f2{display:flex;gap:8px}.f2>div{flex:1}
 .sheet input[type=url]{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:15px;padding:0 10px}
 .row{display:flex;gap:8px;margin-top:12px}
 .row button{flex:1}
@@ -253,8 +263,12 @@ function render(){
   $('#tabs').innerHTML=menu.dayList.map(d=>
     `<button class="tab ${d.key===view?'on':''} ${d.key===menu.activeDay?'cur':''}" data-day="${esc(d.key)}"><b>${esc(d.tabLabel||'Day '+d.dayNum)}</b>${esc(d.short)}</button>`).join('');
   const d=dayOf(view);
-  $('#dayInfo').innerHTML=`<h2>${esc(d.title||d.tabLabel)}</h2>${d.note?`<p>${esc(d.note)}</p>`:''}`;
-  $('#list').innerHTML=d.exercises.map((e,i)=>card(e,i)).join('');
+  $('#dayInfo').innerHTML=`<div><h2>${esc(d.title||d.tabLabel)}</h2>${d.note?`<p>${esc(d.note)}</p>`:''}</div>
+    <button class="editbtn ${editMode?'on':''}" id="editToggle">${editMode?'✓ 完了':'✏️ 編集'}</button>`;
+  $('#bottom').style.display=editMode?'none':'';
+  $('#list').innerHTML=editMode
+    ? d.exercises.map((e,i)=>editCard(e,i,d.exercises.length)).join('')+'<button class="addbtn" data-act="add">＋ 種目を追加</button>'
+    : d.exercises.map((e,i)=>card(e,i)).join('');
 }
 function card(e,i){
   const L=logs(e);
@@ -271,7 +285,7 @@ function card(e,i){
   }).join('');
   return `<div class="card" data-ex="${esc(e.id)}">
     <div class="exhead"><span class="num">${i+1}</span><div>
-      <div class="name">${esc(e.name)}${e.updated?'<span class="badge">更新</span>':''}</div>
+      <div class="name">${esc(e.name)}</div>
       <div class="meta">${esc(e.reps)} × ${e.sets}セット ・ 休憩${e.rest}秒</div></div></div>
     ${e.warmup?`<div class="warm">🔥 アップ：${esc(e.warmup)}</div>`:''}
     <div class="wrow"><button class="wbtn" data-act="minus">−2.5</button>
@@ -282,6 +296,77 @@ function card(e,i){
       <button class="restbtn" data-act="rest">⏱ 休憩 ${e.rest}秒</button></div>
   </div>${e.floorAfter?`<div class="floor">${esc(e.floorAfter)}</div>`:''}`;
 }
+
+/* ========== 編集モード（種目の追加・削除・並べ替え） ========== */
+let editMode=false,orderTimer=null;
+function editCard(e,i,len){
+  return `<div class="card" data-ex="${esc(e.id)}">
+    <div class="exhead"><span class="num">${i+1}</span><div>
+      <div class="name">${esc(e.name)}</div>
+      <div class="meta">${fw(e.weight)}kg ・ ${esc(e.reps)} × ${e.sets}セット ・ 休憩${e.rest}秒</div></div></div>
+    <div class="erow">
+      <button data-act="up" ${i===0?'disabled':''}>↑</button>
+      <button data-act="down" ${i===len-1?'disabled':''}>↓</button>
+      <button data-act="edit">✏️ 編集</button>
+      <button class="del" data-act="del">🗑</button>
+    </div></div>${e.floorAfter?`<div class="floor">${esc(e.floorAfter)}</div>`:''}`;
+}
+function commitChange(change){
+  applyLocal(change);
+  post({action:'applyMenu',change});
+}
+function orderChange(d){
+  return d.exercises.map((e,i)=>({id:e.id,order:i+1}));
+}
+function moveEx(e,dir){
+  const d=dayOf(view),a=d.exercises,i=a.indexOf(e),j=i+dir;
+  if(i<0||j<0||j>=a.length)return;
+  [a[i],a[j]]=[a[j],a[i]];
+  a.forEach((x,k)=>x.order=k+1);
+  saveMenu();render();
+  clearTimeout(orderTimer);
+  orderTimer=setTimeout(()=>post({action:'applyMenu',change:{upsert:orderChange(d)}}),1500);
+}
+function newId(d){
+  const all=menu.dayList.flatMap(x=>x.exercises.map(e=>e.id));
+  let n=d.exercises.length+1;
+  while(all.includes('d'+d.dayNum+'_'+n))n++;
+  return 'd'+d.dayNum+'_'+n;
+}
+function openExForm(e){
+  const isNew=!e;
+  const v=e||{name:'',weight:20,reps:'8〜10回',sets:3,rest:90,warmup:'',floorAfter:''};
+  openModal(`<h3>${isNew?'種目を追加':'種目を編集'}</h3>
+    <label>種目名</label><input type="text" id="fName" value="${esc(v.name)}" placeholder="例：ラットプルダウン">
+    <div class="f2"><div><label>重量(kg)</label><input class="f" type="number" inputmode="decimal" step="0.5" id="fW" value="${esc(v.weight)}"></div>
+      <div><label>回数</label><input type="text" id="fReps" value="${esc(v.reps)}" placeholder="8〜10回"></div></div>
+    <div class="f2"><div><label>セット数</label><input class="f" type="number" inputmode="numeric" id="fSets" value="${esc(v.sets)}"></div>
+      <div><label>休憩(秒)</label><input class="f" type="number" inputmode="numeric" id="fRest" value="${esc(v.rest)}"></div></div>
+    <label>アップ（任意）</label><input type="text" id="fWarm" value="${esc(v.warmup)}" placeholder="例：20kg×10 → 40kg×5">
+    <label>この種目のあとの移動メモ（任意）</label><input type="text" id="fFloor" value="${esc(v.floorAfter)}" placeholder="例：▼ 2階 → 1階へ移動">
+    <div class="row"><button class="btn red" id="fSave">${isNew?'追加する':'保存する'}</button></div>
+    <div class="row"><button class="btn" data-close>キャンセル</button></div>`);
+  $('#fSave').onclick=()=>{
+    const name=$('#fName').value.trim();
+    if(!name){alert('種目名を入れてください');return}
+    const it={name,weight:Number($('#fW').value)||0,setWeight:true,reps:$('#fReps').value.trim(),
+      rest:Number($('#fRest').value)||60,warmup:$('#fWarm').value.trim(),floor:$('#fFloor').value.trim()};
+    const sets=Math.max(1,Number($('#fSets').value)||3);
+    const d=dayOf(view);
+    if(isNew){
+      Object.assign(it,{id:newId(d),day:d.key,order:d.exercises.length+1,sets});
+    }else{
+      it.id=e.id;
+      if(sets!==e.sets)it.sets=sets;
+    }
+    closeModal();
+    commitChange({upsert:[it]});
+  };
+}
+$('#dayInfo').addEventListener('click',ev=>{
+  if(!ev.target.closest('#editToggle'))return;
+  editMode=!editMode;render();
+});
 
 /* ========== 操作 ========== */
 const logTimers={};
@@ -297,8 +382,19 @@ $('#tabs').addEventListener('click',ev=>{
 $('#list').addEventListener('click',ev=>{
   unlockAudio();
   const b=ev.target.closest('[data-act]');if(!b)return;
-  const e=findEx(b.closest('[data-ex]').dataset.ex);if(!e)return;
   const act=b.dataset.act;
+  if(act==='add'){openExForm(null);return}
+  const host=b.closest('[data-ex]');if(!host)return;
+  const e=findEx(host.dataset.ex);if(!e)return;
+  if(act==='up'||act==='down'){moveEx(e,act==='up'?-1:1);return}
+  if(act==='edit'){openExForm(e);return}
+  if(act==='del'){
+    if(!confirm(`「${e.name}」を削除しますか？（過去の履歴は残ります）`))return;
+    const d=dayOf(view);
+    const rest=d.exercises.filter(x=>x!==e);
+    commitChange({remove:[e.id],upsert:rest.map((x,i)=>({id:x.id,order:i+1}))});
+    return;
+  }
   if(act==='plus'||act==='minus'){
     const old=e.weight;
     e.weight=Math.max(0,Math.round((old+(act==='plus'?2.5:-2.5))*100)/100);
