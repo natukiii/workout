@@ -592,7 +592,12 @@ function nextDayKey(cur){
   return core[(i+1)%core.length].key;
 }
 $('#doneBtn').onclick=()=>{
-  const d=dayOf(view),snap=snapshot(d);
+  const d0=dayOf(view);
+  const unchecked=d0.exercises.flatMap(e=>(e.setLogs||[]).filter(s=>s&&!s.done&&+s.r>0));
+  if(unchecked.length&&confirm(`回数は入っているのに✓が付いていないセットが${unchecked.length}件あります。記録に含めますか？`)){
+    unchecked.forEach(s=>s.done=true);saveMenu();
+  }
+  const d=d0,snap=snapshot(d);
   if(!snap.length&&!confirm('記録がありません。このまま完了しますか？'))return;
   if(snap.length&&!confirm((d.tabLabel||'')+' を完了して履歴に保存しますか？'))return;
   const date=todayStr(),rows=[],sugg=[];
