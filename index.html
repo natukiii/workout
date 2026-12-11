@@ -74,6 +74,10 @@ tr.done input.n{border-color:var(--green)}
 .erow .del{flex:none;width:52px;color:#ef9a9a}
 .addbtn{display:block;width:calc(100% - 24px);margin:12px;height:50px;border-radius:12px;border:2px dashed #444;background:none;color:var(--txt);font-size:15px;font-weight:700}
 .sheet input[type=text],.sheet input.f{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:16px;padding:0 10px}
+.sheet select{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:16px;padding:0 8px}
+.sheet details{margin-top:14px;font-size:13px;color:var(--sub);background:#111;border-radius:8px;padding:8px 10px}
+.sheet details summary{color:var(--txt);font-weight:700}
+.sheet details ol{padding-left:18px;margin:8px 0;line-height:1.7}
 .f2{display:flex;gap:8px}.f2>div{flex:1}
 .sheet input[type=url]{width:100%;height:44px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:15px;padding:0 10px}
 .row{display:flex;gap:8px;margin-top:12px}
@@ -336,7 +340,14 @@ function newId(d){
 function openExForm(e){
   const isNew=!e;
   const v=e||{name:'',weight:20,reps:'8〜10回',sets:3,rest:90,warmup:'',floorAfter:''};
-  openModal(`<h3>${isNew?'種目を追加':'種目を編集'}</h3>
+  const cur=dayOf(view);
+  const others=isNew?menu.dayList.filter(d=>d.key!==cur.key).flatMap(d=>d.exercises.map(x=>({d,x}))):[];
+  const pick=others.length?`<label>他のDayの種目から選ぶ（重量なども引き継ぎ）</label>
+    <select id="fPick"><option value="">— 新しい種目を入力する —</option>
+    ${menu.dayList.filter(d=>d.key!==cur.key&&d.exercises.length).map(d=>`<optgroup label="${esc(d.tabLabel)} ${esc(d.short)}">
+      ${d.exercises.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}（${fw(x.weight)}kg）</option>`).join('')}</optgroup>`).join('')}
+    </select>`:'';
+  openModal(`<h3>${isNew?'種目を追加':'種目を編集'}</h3>${pick}
     <label>種目名</label><input type="text" id="fName" value="${esc(v.name)}" placeholder="例：ラットプルダウン">
     <div class="f2"><div><label>重量(kg)</label><input class="f" type="number" inputmode="decimal" step="0.5" id="fW" value="${esc(v.weight)}"></div>
       <div><label>回数</label><input type="text" id="fReps" value="${esc(v.reps)}" placeholder="8〜10回"></div></div>
@@ -346,6 +357,12 @@ function openExForm(e){
     <label>この種目のあとの移動メモ（任意）</label><input type="text" id="fFloor" value="${esc(v.floorAfter)}" placeholder="例：▼ 2階 → 1階へ移動">
     <div class="row"><button class="btn red" id="fSave">${isNew?'追加する':'保存する'}</button></div>
     <div class="row"><button class="btn" data-close>キャンセル</button></div>`);
+  const pk=$('#fPick');
+  if(pk)pk.onchange=()=>{
+    const x=findEx(pk.value);if(!x)return;
+    $('#fName').value=x.name;$('#fW').value=x.weight;$('#fReps').value=x.reps;
+    $('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||'';
+  };
   $('#fSave').onclick=()=>{
     const name=$('#fName').value.trim();
     if(!name){alert('種目名を入れてください');return}
@@ -429,7 +446,17 @@ function unlockAudio(){
   }catch(e){}
 }
 document.addEventListener('touchstart',unlockAudio,{passive:true});
+let wakeLock=null;
+async function keepAwake(on){
+  try{
+    if(on&&'wakeLock' in navigator&&!wakeLock){
+      wakeLock=await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release',()=>{wakeLock=null});
+    }else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}
+  }catch(e){}
+}
 function beep(){
+  try{if(navigator.audioSession)navigator.audioSession.type='transient'}catch(e){}
   if(!actx)return;
   const t=actx.currentTime;
   [0,0.35,0.7].forEach(o=>{
@@ -446,6 +473,7 @@ function startRest(sec){
   tTotal=sec*1000;tEnd=Date.now()+tTotal;
   $('#timer').hidden=false;$('#timer').classList.remove('end');
   clearInterval(tInt);tInt=setInterval(tick,200);tick();
+  keepAwake(true);
   if(settings.shortcut){
     location.href='shortcuts://run-shortcut?name='+encodeURIComponent('筋トレタイマー')+'&input=text&text='+sec;
   }
@@ -455,7 +483,7 @@ function tick(){
   if(left<=0){
     clearInterval(tInt);tInt=null;
     $('#tTime').textContent='0:00';$('#tFill').style.width='100%';
-    $('#timer').classList.add('end');beep();
+    $('#timer').classList.add('end');beep();keepAwake(false);
     if(navigator.vibrate)navigator.vibrate([300,100,300]);
     return;
   }
@@ -467,8 +495,8 @@ $('#tPlus').onclick=()=>{
   if(!tInt){tEnd=Date.now();tTotal=0;$('#timer').classList.remove('end');tInt=setInterval(tick,200)}
   tEnd+=30000;tTotal+=30000;tick();
 };
-$('#tClose').onclick=()=>{clearInterval(tInt);tInt=null;$('#timer').hidden=true};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tInt)tick()});
+$('#tClose').onclick=()=>{clearInterval(tInt);tInt=null;$('#timer').hidden=true;keepAwake(false)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tInt){tick();keepAwake(true)}});
 
 /* ========== 記録画像 ========== */
 function snapshot(d){
@@ -636,7 +664,14 @@ $('#setBtn').onclick=()=>{
   openModal(`<h3>設定</h3>
     <label>GAS ウェブアプリURL（…/exec）</label>
     <input type="url" id="gasIn" value="${esc(settings.gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="off" autocorrect="off">
-    <div class="sw"><span>休憩タップでショートカット「筋トレタイマー」も起動</span><input type="checkbox" id="scIn" ${settings.shortcut?'checked':''}></div>
+    <div class="sw"><span>休憩開始時にiPhoneのタイマーも起動（他のアプリを開いていても鳴る）</span><input type="checkbox" id="scIn" ${settings.shortcut?'checked':''}></div>
+    <details><summary>ショートカット「筋トレタイマー」の作り方</summary><ol>
+      <li>「ショートカット」アプリで右上の＋を押す</li>
+      <li>名前を <b>筋トレタイマー</b> にする（一文字も違わないように）</li>
+      <li>「アクションを追加」で <b>タイマーを開始</b> を選ぶ</li>
+      <li>時間の部分をタップして「<b>ショートカットの入力</b>」を選び、単位を <b>秒</b> にする</li>
+      <li>右上の「完了」で保存して、上のスイッチをONにする</li></ol>
+      初回はショートカットアプリが開くので、左上の戻るでアプリに戻ってください。</details>
     <div class="row"><button class="btn red" id="saveSet">保存して同期</button></div>
     <label>メニュー変更コード（Claudeが出したコードを貼り付け）</label>
     <textarea id="chgIn" placeholder='{"remove":[...],"upsert":[...]}'></textarea>
