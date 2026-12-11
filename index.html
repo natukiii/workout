@@ -46,6 +46,8 @@ tr.done .chk{background:var(--green);border-color:var(--green);color:#fff}
 tr.done input.n{border-color:var(--green)}
 .rm{color:var(--sub);font-size:12px}
 .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);margin-top:8px}
+.setbtns{display:flex;gap:6px}
+.setbtns button{border:1px solid var(--line);background:#26262a;color:var(--txt);border-radius:8px;padding:7px 9px;font-size:12px}
 .restbtn{border:1px solid var(--line);background:#26262a;color:var(--txt);border-radius:8px;padding:7px 10px;font-size:13px}
 .floor{margin:2px 12px 0;padding:8px 12px;border-radius:10px;background:#1a2a3a;color:#90caf9;font-size:13px;font-weight:700}
 #bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%);z-index:6}
@@ -297,7 +299,8 @@ function card(e,i){
       <button class="wbtn" data-act="plus">+2.5</button></div>
     <table><tr><th>Set</th><th>kg</th><th>回</th><th>推定1RM</th><th></th></tr>${rows}</table>
     <div class="foot"><span>MAX RM：${maxRm?f1(maxRm)+'kg':'-'}</span>
-      <button class="restbtn" data-act="rest">⏱ 休憩 ${e.rest}秒</button></div>
+      <div class="setbtns"><button data-act="setminus">−セット</button><button data-act="setplus">＋セット</button></div></div>
+    <div class="foot" style="justify-content:flex-end"><button class="restbtn" data-act="rest">⏱ 休憩 ${e.rest}秒</button></div>
   </div>${e.floorAfter?`<div class="floor">${esc(e.floorAfter)}</div>`:''}`;
 }
 
@@ -410,6 +413,23 @@ $('#list').addEventListener('click',ev=>{
     const d=dayOf(view);
     const rest=d.exercises.filter(x=>x!==e);
     commitChange({remove:[e.id],upsert:rest.map((x,i)=>({id:x.id,order:i+1}))});
+    return;
+  }
+  if(act==='setplus'||act==='setminus'){
+    const L=logs(e);
+    if(act==='setminus'){
+      if(e.sets<=1)return;
+      const last=L[L.length-1];
+      if(last.done&&!confirm('最後のセットは記録済みです。削除しますか？'))return;
+      L.pop();
+    }else{
+      const prev=L[L.length-1];
+      L.push({w:prev?prev.w:e.weight,r:'',done:false});
+    }
+    e.sets=L.length;
+    saveMenu();
+    post({action:'applyMenu',change:{upsert:[{id:e.id,sets:e.sets}]}});
+    saveLogs(e);render();
     return;
   }
   if(act==='plus'||act==='minus'){
