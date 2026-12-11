@@ -4,21 +4,166 @@
       "id": "2026-12-10-back-focus",
       "note": "背中強化：Day2・Day4を背中優先の並びに、ストレートアームプルダウン追加、Day4のベンチ・ケーブルクロス削除",
       "change": {
-        "remove": ["d4_2", "d4_6"],
+        "remove": [
+          "d4_2",
+          "d4_6"
+        ],
         "upsert": [
-          {"id": "d2_2", "order": 2, "floor": "▼ 2階 → 1階へ移動（パワーグリップ必須）"},
-          {"id": "d2_5", "order": 3},
-          {"id": "d2_6", "order": 4},
-          {"id": "d2_7", "day": "day2", "order": 5, "name": "ストレートアームプルダウン", "weight": 15, "reps": "12〜15回", "sets": 3, "rest": 60, "warmup": "", "floor": "▲ 1階 → 2階へ戻る"},
-          {"id": "d2_3", "order": 6},
-          {"id": "d2_4", "order": 7, "floor": ""},
-          {"id": "d4_4", "order": 1, "warmup": "10kg×10 → 15kg×5"},
-          {"id": "d4_3", "order": 2},
-          {"id": "d4_1", "order": 3},
-          {"id": "d4_5", "order": 4, "floor": "▼ 2階 → 1階へ移動"},
-          {"id": "d4_7", "order": 5},
-          {"id": "d4_9", "day": "day4", "order": 6, "name": "ストレートアームプルダウン", "weight": 15, "reps": "12〜15回", "sets": 3, "rest": 60, "warmup": "", "floor": ""},
-          {"id": "d4_8", "order": 7}
+          {
+            "id": "d2_2",
+            "order": 2,
+            "floor": "▼ 2階 → 1階へ移動（パワーグリップ必須）"
+          },
+          {
+            "id": "d2_5",
+            "order": 3
+          },
+          {
+            "id": "d2_6",
+            "order": 4
+          },
+          {
+            "id": "d2_7",
+            "day": "day2",
+            "order": 5,
+            "name": "ストレートアームプルダウン",
+            "weight": 15,
+            "reps": "12〜15回",
+            "sets": 3,
+            "rest": 60,
+            "warmup": "",
+            "floor": "▲ 1階 → 2階へ戻る"
+          },
+          {
+            "id": "d2_3",
+            "order": 6
+          },
+          {
+            "id": "d2_4",
+            "order": 7,
+            "floor": ""
+          },
+          {
+            "id": "d4_4",
+            "order": 1,
+            "warmup": "10kg×10 → 15kg×5"
+          },
+          {
+            "id": "d4_3",
+            "order": 2
+          },
+          {
+            "id": "d4_1",
+            "order": 3
+          },
+          {
+            "id": "d4_5",
+            "order": 4,
+            "floor": "▼ 2階 → 1階へ移動"
+          },
+          {
+            "id": "d4_7",
+            "order": 5
+          },
+          {
+            "id": "d4_9",
+            "day": "day4",
+            "order": 6,
+            "name": "ストレートアームプルダウン",
+            "weight": 15,
+            "reps": "12〜15回",
+            "sets": 3,
+            "rest": 60,
+            "warmup": "",
+            "floor": ""
+          },
+          {
+            "id": "d4_8",
+            "order": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": "2026-12-11-weights",
+      "note": "12/7〜12/11の記録から次回重量を更新",
+      "change": {
+        "upsert": [
+          {
+            "id": "d1_1",
+            "weight": 67.5,
+            "setWeight": true
+          },
+          {
+            "id": "d1_2",
+            "weight": 40,
+            "setWeight": true
+          },
+          {
+            "id": "d1_3",
+            "weight": 17.5,
+            "setWeight": true
+          },
+          {
+            "id": "d1_4",
+            "weight": 20,
+            "setWeight": true
+          },
+          {
+            "id": "d1_6",
+            "weight": 12.5,
+            "setWeight": true
+          },
+          {
+            "id": "d2_1",
+            "weight": 97.5,
+            "setWeight": true
+          },
+          {
+            "id": "d2_2",
+            "weight": 25,
+            "setWeight": true
+          },
+          {
+            "id": "d2_5",
+            "weight": 47.5,
+            "setWeight": true
+          },
+          {
+            "id": "d2_6",
+            "weight": 47.5,
+            "setWeight": true
+          },
+          {
+            "id": "d3_4",
+            "weight": 32.5,
+            "setWeight": true
+          },
+          {
+            "id": "d3_5",
+            "weight": 32,
+            "setWeight": true
+          },
+          {
+            "id": "d4_1",
+            "weight": 40,
+            "setWeight": true
+          },
+          {
+            "id": "d4_4",
+            "weight": 22.5,
+            "setWeight": true
+          },
+          {
+            "id": "d4_3",
+            "weight": 27.5,
+            "setWeight": true
+          },
+          {
+            "id": "d4_9",
+            "weight": 22.5,
+            "setWeight": true
+          }
         ]
       }
     }
