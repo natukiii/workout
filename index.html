@@ -40,10 +40,14 @@ header h1{font-size:18px;margin:0}
 table{width:100%;border-collapse:collapse}
 td{padding:4px 2px;text-align:center;font-size:13px}
 th{font-size:11px;color:var(--sub);font-weight:500}
-input.n{width:100%;max-width:84px;height:40px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:16px;text-align:center}
+input.n{width:100%;max-width:76px;height:40px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--txt);font-size:16px;text-align:center}
 .chk{width:44px;height:40px;border-radius:8px;border:1px solid var(--line);background:#26262a;color:var(--sub);font-size:18px}
 tr.done .chk{background:var(--green);border-color:var(--green);color:#fff}
 tr.done input.n{border-color:var(--green)}
+.cht{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:#26262a;color:var(--sub);font-size:10px;font-weight:700;padding:0;line-height:1.1}
+tr.cheat .cht{background:#f57c00;border-color:#f57c00;color:#fff}
+tr.cheat input.n[data-f=r]{border-color:#f57c00}
+.chtmark{color:#ffb74d;font-size:10px;display:block}
 .rm{color:var(--sub);font-size:12px}
 .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);margin-top:8px}
 .setbtns{display:flex;gap:6px}
@@ -187,7 +191,7 @@ function logs(e){
   if(old.length!==e.sets||old.some(s=>!s||!('w' in s))){
     e.setLogs=Array.from({length:e.sets},(_,i)=>{
       const s=old[i]||{};
-      return {w:s.w??s.weight??e.weight, r:s.r??s.reps??'', done:!!(s.done??s.d??false)};
+      return {w:s.w??s.weight??e.weight, r:s.r??s.reps??'', done:!!(s.done??s.d??false), cheat:!!s.cheat};
     });
   }
   return e.setLogs;
@@ -278,15 +282,16 @@ function render(){
 }
 function card(e,i){
   const L=logs(e);
-  const today=Math.max(0,...L.filter(s=>s.done).map(s=>rm1(s.w,s.r)));
+  const today=Math.max(0,...L.filter(s=>s.done&&!s.cheat).map(s=>rm1(s.w,s.r)));
   const maxRm=Math.max(best[e.id]||0,today);
   const rows=L.map((s,j)=>{
     const r=rm1(s.w,s.r);
-    return `<tr class="${s.done?'done':''}" data-set="${j}">
+    return `<tr class="${s.done?'done':''} ${s.cheat?'cheat':''}" data-set="${j}">
       <td>${j+1}</td>
       <td><input class="n" data-f="w" type="number" inputmode="decimal" step="0.5" value="${esc(s.w)}"></td>
       <td><input class="n" data-f="r" type="number" inputmode="numeric" value="${esc(s.r)}" placeholder="${upper(e.reps)||''}"></td>
-      <td class="rm">${r?f1(r):'-'}</td>
+      <td class="rm">${r?f1(r):'-'}${s.cheat?'<span class="chtmark">チート</span>':''}</td>
+      <td><button class="cht" data-act="cheat">チー<br>ト</button></td>
       <td><button class="chk" data-act="chk">✓</button></td></tr>`;
   }).join('');
   return `<div class="card" data-ex="${esc(e.id)}">
@@ -297,7 +302,7 @@ function card(e,i){
     <div class="wrow"><button class="wbtn" data-act="minus">−2.5</button>
       <div class="tw">${fw(e.weight)}<small>kg</small></div>
       <button class="wbtn" data-act="plus">+2.5</button></div>
-    <table><tr><th>Set</th><th>kg</th><th>回</th><th>推定1RM</th><th></th></tr>${rows}</table>
+    <table><tr><th>Set</th><th>kg</th><th>回</th><th>推定1RM</th><th></th><th></th></tr>${rows}</table>
     <div class="foot"><span>MAX RM：${maxRm?f1(maxRm)+'kg':'-'}</span>
       <div class="setbtns"><button data-act="setminus">−セット</button><button data-act="setplus">＋セット</button></div></div>
     <div class="foot" style="justify-content:flex-end"><button class="restbtn" data-act="rest">⏱ 休憩 ${e.rest}秒</button></div>
@@ -445,6 +450,10 @@ $('#list').addEventListener('click',ev=>{
       s.done=true;startRest(e.rest);
     }else s.done=false;
     saveLogs(e);render();
+  }else if(act==='cheat'){
+    const s=logs(e)[+b.closest('tr').dataset.set];
+    s.cheat=!s.cheat;
+    saveLogs(e);render();
   }else if(act==='rest'){
     startRest(e.rest);
   }
@@ -521,7 +530,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tInt){tic
 /* ========== 記録画像 ========== */
 function snapshot(d){
   return d.exercises.map(e=>({name:e.name,
-    sets:(e.setLogs||[]).filter(s=>s&&s.done&&+s.r>0).map(s=>({w:+s.w,r:+s.r}))
+    sets:(e.setLogs||[]).filter(s=>s&&s.done&&+s.r>0).map(s=>({w:+s.w,r:+s.r,cheat:!!s.cheat}))
   })).filter(x=>x.sets.length);
 }
 const volOf=snap=>snap.reduce((a,x)=>a+x.sets.reduce((b,s)=>b+s.w*s.r,0),0);
@@ -539,10 +548,10 @@ function makeImage(d,snap){
   let y=300;
   snap.forEach(ex=>{
     const v=ex.sets.reduce((a,s)=>a+s.w*s.r,0);
-    const top=Math.max(...ex.sets.map(s=>rm1(s.w,s.r)));
+    const clean=ex.sets.filter(s=>!s.cheat);const top=Math.max(...(clean.length?clean:ex.sets).map(s=>rm1(s.w,s.r)));
     x.fillStyle='#fff';x.font='bold 40px '+F;x.fillText(ex.name,60,y);
     x.fillStyle='#bbb';x.font='34px '+F;
-    x.fillText(ex.sets.map(s=>fw(s.w)+'kg×'+s.r).join(' / '),60,y+50);
+    x.fillText(ex.sets.map(s=>fw(s.w)+'kg×'+s.r+(s.cheat?'(C)':'')).join(' / '),60,y+50);
     x.textAlign='right';x.fillStyle='#ef9a9a';x.font='28px '+F;
     x.fillText(Math.round(v).toLocaleString()+'kg ・ 1RM '+f1(top),W-60,y);x.textAlign='left';
     x.fillStyle='#2a2a2a';x.fillRect(60,y+78,W-120,2);
@@ -590,11 +599,11 @@ $('#doneBtn').onclick=()=>{
   d.exercises.forEach(e=>{
     const L=(e.setLogs||[]).filter(s=>s&&s.done&&+s.r>0);
     L.forEach((s,i)=>{
-      rows.push([date,d.tabLabel||('Day '+d.dayNum),e.id,e.name,i+1,+s.w,+s.r,+f1(rm1(s.w,s.r))]);
-      best[e.id]=Math.max(best[e.id]||0,rm1(s.w,s.r));
+      rows.push([date,d.tabLabel||('Day '+d.dayNum),e.id,e.name,s.cheat?(i+1)+'（チート）':i+1,+s.w,+s.r,+f1(rm1(s.w,s.r))]);
+      if(!s.cheat)best[e.id]=Math.max(best[e.id]||0,rm1(s.w,s.r));
     });
     const up=upper(e.reps);
-    if(up&&L.length>=e.sets&&L.every(s=>+s.r>=up&&+s.w>=+e.weight)){
+    if(up&&L.length>=e.sets&&L.every(s=>+s.r>=up&&+s.w>=+e.weight&&!s.cheat)){
       sugg.push({id:e.id,name:e.name,cur:e.weight,next:Math.round((+e.weight+2.5)*100)/100});
     }
   });
