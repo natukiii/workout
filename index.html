@@ -736,7 +736,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/23</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
