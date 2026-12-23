@@ -688,6 +688,29 @@ function applyLocal(change){
   return {up,rm};
 }
 
+/* ========== 初回接続：端末のメニューをスプレッドシートへ送る ========== */
+async function pushLocalToServer(url){
+  try{
+    const res=await fetch(url+(url.includes('?')?'&':'?')+'refresh=1');
+    const data=await res.json();
+    if((Number(data.apiVersion)||1)<2){alert('GASが古いままです。コード.gsを最新に貼り替えて、新バージョンでデプロイしてください。');return false}
+    const serverIds=(data.dayList||[]).flatMap(d=>d.exercises.map(e=>e.id));
+    const upsert=menu.dayList.flatMap(d=>d.exercises.map(e=>({id:e.id,day:d.key,order:e.order,name:e.name,
+      weight:e.weight,setWeight:true,reps:e.reps,sets:e.sets,rest:e.rest,warmup:e.warmup||'',floor:e.floorAfter||''})));
+    const localIds=upsert.map(x=>x.id);
+    const remove=serverIds.filter(id=>!localIds.includes(id));
+    const post1=(body)=>fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(r=>r.json());
+    const r1=await post1({action:'applyMenu',change:{remove,upsert}});
+    if(r1&&r1.ok===false)throw new Error(r1.error);
+    await post1({action:'setActiveDay',dayKey:menu.activeDay});
+    return true;
+  }catch(e){
+    alert('スプレッドシートに接続できませんでした。URLが正しいか確認してください。\n（'+e.message+'）');
+    setSync('端末保存のみ（⚙️でGAS設定）');
+    return false;
+  }
+}
+
 /* ========== モーダル・設定 ========== */
 function openModal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false}
 function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
@@ -715,8 +738,16 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" data-close>閉じる</button></div>
     <p class="hint">未送信：${queue.length}件</p>`);
   $('#saveSet').onclick=async()=>{
-    settings.gasUrl=$('#gasIn').value.trim();
+    const wasEmpty=!settings.gasUrl;
+    const url=$('#gasIn').value.trim();
     settings.shortcut=$('#scIn').checked;
+    if(wasEmpty&&url){
+      // 初めてつなぐとき：端末のメニュー・重量をスプレッドシートへ送ってから同期する
+      closeModal();setSync('スプレッドシートへ送信中…');
+      const ok=await pushLocalToServer(url);
+      if(!ok){LS.set('fp24_settings',settings);return}
+    }
+    settings.gasUrl=url;
     LS.set('fp24_settings',settings);closeModal();
     await flush();await load(true);
   };
