@@ -227,6 +227,7 @@ async function doFlush(){
 }
 async function load(force){
   if(!settings.gasUrl){setSync('端末保存のみ（⚙️でGAS設定）');return}
+  if(settings.needsPush)return; // 初回送信が終わるまでは読み込まない（端末のメニューを守る）
   try{
     setSync('読込中…');
     const url=settings.gasUrl+(force?(settings.gasUrl.includes('?')?'&':'?')+'refresh=1':'');
@@ -711,10 +712,28 @@ async function pushLocalToServer(url){
     await post1({action:'setActiveDay',dayKey:menu.activeDay});
     return true;
   }catch(e){
-    alert('スプレッドシートに接続できませんでした。URLが正しいか確認してください。\n（'+e.message+'）');
-    setSync('端末保存のみ（⚙️でGAS設定）');
+    alert('スプレッドシートに接続できませんでした。URLが正しいか確認してください。次にアプリを開いたときにもう一度試します。\n（'+e.message+'）');
+    setSync('⚠ スプレッドシートに未送信');
     return false;
   }
+}
+
+// 同期の流れ：未送信を送る →（初回なら端末のメニューを送る）→ 読み込み → Claudeの変更を適用
+let syncing=null;
+function syncAll(force){
+  if(syncing)return syncing;
+  syncing=(async()=>{
+    await flush();
+    if(settings.gasUrl&&settings.needsPush){
+      setSync('スプレッドシートへ送信中…（1分ほどかかります。アプリは開いたままで）');
+      const ok=await pushLocalToServer(settings.gasUrl);
+      if(!ok)return;
+      settings.needsPush=false;LS.set('fp24_settings',settings);
+    }
+    await load(force);
+    await pullChanges();
+  })().finally(()=>{syncing=null});
+  return syncing;
 }
 
 /* ========== モーダル・設定 ========== */
@@ -742,20 +761,15 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/24</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/24b</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
     settings.shortcut=$('#scIn').checked;
-    if(wasEmpty&&url){
-      // 初めてつなぐとき：端末のメニュー・重量をスプレッドシートへ送ってから同期する
-      closeModal();setSync('スプレッドシートへ送信中…');
-      const ok=await pushLocalToServer(url);
-      if(!ok){LS.set('fp24_settings',settings);return}
-    }
     settings.gasUrl=url;
+    if(wasEmpty&&url)settings.needsPush=true;
     LS.set('fp24_settings',settings);closeModal();
-    await flush();await load(true);await pullChanges();
+    await syncAll(true);
   };
   $('#reloadBtn').onclick=async()=>{closeModal();await flush();await load(true)};
   $('#chgBtn').onclick=async()=>{
@@ -792,7 +806,7 @@ $('#setBtn').onclick=()=>{
 
 /* ========== 起動 ========== */
 render();
-flush().then(()=>load(false)).then(pullChanges);
+syncAll(false);
 </script>
 </body>
 </html>
