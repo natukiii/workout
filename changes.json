@@ -166,6 +166,38 @@
           }
         ]
       }
+    },
+    {
+      "id": "2026-12-24-day1-abs",
+      "note": "Day1に腹筋2種目を追加（6パック・ラブハンドル対策）",
+      "change": {
+        "upsert": [
+          {
+            "id": "d1_ab1",
+            "day": "day1",
+            "order": 7,
+            "name": "アブドミナルマシン",
+            "weight": 32,
+            "reps": "10〜15回",
+            "sets": 3,
+            "rest": 60,
+            "warmup": "",
+            "floor": ""
+          },
+          {
+            "id": "d1_ab2",
+            "day": "day1",
+            "order": 8,
+            "name": "ケーブル・ウッドチョッパー（左右）",
+            "weight": 10,
+            "reps": "12〜15回",
+            "sets": 3,
+            "rest": 60,
+            "warmup": "",
+            "floor": ""
+          }
+        ]
+      }
     }
   ]
 }
