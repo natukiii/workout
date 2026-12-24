@@ -407,9 +407,8 @@ function openExForm(e){
     const isOther=sel.value==='__new';
     $('#fName').style.display=isOther?'block':'none';
     if(isOther){$('#fName').focus();return}
-    if(!isNew)return; // 編集のときは名前だけ変える
-    // 追加のとき：メニューにある種目なら、重量・回数なども引き継ぐ
-    let x=null;menu.dayList.forEach(d=>d.exercises.forEach(y=>{if(!x&&y.name===sel.value)x=y}));
+    // メニューにある種目なら、前回の重量・回数・セット数・休憩・アップを引き継ぐ（追加・編集どちらでも）
+    let x=null;menu.dayList.forEach(d=>d.exercises.forEach(y=>{if(!x&&y.name===sel.value&&y!==e)x=y}));
     if(x){$('#fW').value=x.weight;$('#fReps').value=x.reps;$('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||''}
   };
   $('#fSave').onclick=()=>{
@@ -797,7 +796,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25b</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
