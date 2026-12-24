@@ -317,6 +317,17 @@ function card(e,i){
 }
 
 /* ========== 編集モード（種目の追加・削除・並べ替え） ========== */
+const PARTS=['胸','背中','肩','腕','脚','腹','その他'];
+function bodyPart(n){
+  const has=ws=>ws.some(w=>n.includes(w));
+  if(has(['レッグ','スクワット','ブルガリアン','ランジ','カーフ','ヒップ']))return '脚';
+  if(has(['アブ','クランチ','ウッドチョッパー','プランク','腹筋','レイズ（腹']))return '腹';
+  if(has(['サイドレイズ','ショルダー','OHP','オーバーヘッドプレス','リアデルト','フロントレイズ','アップライト']))return '肩';
+  if(has(['カール','プッシュダウン','プレスダウン','EXT','エクステンション','キックバック','スカル']))return '腕';
+  if(has(['ロウ','ロー','プル','デッド','懸垂','チンニング','シュラッグ']))return '背中';
+  if(has(['ベンチ','チェスト','ペック','クロス','フライ','プレス','ディップ']))return '胸';
+  return 'その他';
+}
 let editMode=false,orderTimer=null;
 function editCard(e,i,len){
   return `<div class="card" data-ex="${esc(e.id)}">
@@ -356,11 +367,18 @@ function openExForm(e){
   const isNew=!e;
   const v=e||{name:'',weight:20,reps:'8〜10回',sets:3,rest:90,warmup:'',floorAfter:''};
   const cur=dayOf(view);
-  const others=isNew?menu.dayList.filter(d=>d.key!==cur.key).flatMap(d=>d.exercises.map(x=>({d,x}))):[];
-  const pick=others.length?`<label>他のDayの種目から選ぶ（重量なども引き継ぎ）</label>
+  // 他のDayの種目を部位ごとにまとめる（同じ名前は1つに）
+  const curNames=cur.exercises.map(x=>x.name);
+  const seen=new Set(),groups={};
+  if(isNew)menu.dayList.filter(d=>d.key!==cur.key).forEach(d=>d.exercises.forEach(x=>{
+    if(seen.has(x.name)||curNames.includes(x.name))return;
+    seen.add(x.name);
+    const part=bodyPart(x.name);(groups[part]=groups[part]||[]).push(x);
+  }));
+  const pick=seen.size?`<label>他のDayの種目から選ぶ（重量なども引き継ぎ）</label>
     <select id="fPick"><option value="">— 新しい種目を入力する —</option>
-    ${menu.dayList.filter(d=>d.key!==cur.key&&d.exercises.length).map(d=>`<optgroup label="${esc(d.tabLabel)} ${esc(d.short)}">
-      ${d.exercises.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}（${fw(x.weight)}kg）</option>`).join('')}</optgroup>`).join('')}
+    ${PARTS.filter(pt=>groups[pt]).map(pt=>`<optgroup label="${pt}">
+      ${groups[pt].map(x=>`<option value="${esc(x.id)}">${esc(x.name)}（${fw(x.weight)}kg）</option>`).join('')}</optgroup>`).join('')}
     </select>`:'';
   openModal(`<h3>${isNew?'種目を追加':'種目を編集'}</h3>${pick}
     <label>種目名</label><input type="text" id="fName" value="${esc(v.name)}" placeholder="例：ラットプルダウン">
@@ -761,7 +779,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/24b</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/24c</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
