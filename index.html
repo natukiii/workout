@@ -318,11 +318,19 @@ function card(e,i){
 
 /* ========== 編集モード（種目の追加・削除・並べ替え） ========== */
 const PARTS=['胸','背中','肩','腕','脚','腹','その他'];
+const CATALOG={
+  '胸':['ベンチプレス','スミス・インクラインプレス','インクライン・ダンベルプレス','ダンベルプレス','ダンベルフライ','チェストプレスマシン','インクラインチェスト','ペックフライマシン','ケーブルクロス（上から下）','ケーブルクロス（下から上）','ディップス'],
+  '背中':['ハーフデッドリフト','デッドリフト','懸垂','ラットプルダウン（ワイド順手）','ラットプルダウン（ピン式）','シーテッドロー（縦グリップ）','シーテッドロー（ピン式）','ワンハンド・ダンベルロウ','ワンハンド・ケーブルハイロウ','プレート・ハイロー（両手同時）','Tバーロウ','スミス・ベントオーバーロー','ストレートアームプルダウン','ダンベルプルオーバー'],
+  '肩':['オーバーヘッドプレス（OHP）','スミス・ショルダープレス','ダンベル・ショルダープレス','ケーブル・サイドレイズ','ダンベル・サイドレイズ','リアデルトフライ（逆向き）','ダンベル・リアデルトフライ','フェイスプル'],
+  '腕':['EZバー・プリーチャーカール','インクラインカール（45〜60°）','ダンベル・ハンマーカール','ケーブルカール','ケーブル・プッシュダウン','オーバーヘッドEXT（ロープ）','スカルクラッシャー'],
+  '脚':['バーベル・スクワット','スミス・スクワット','45度レッグプレス','ダンベル・ブルガリアンスクワット','レッグエクステンション','レッグカール','ヒップスラスト','カーフレイズ'],
+  '腹':['アブドミナルマシン','ケーブル・ウッドチョッパー（左右）','ケーブルクランチ','ダンベル・クランチ','ハンギングレッグレイズ','アブローラー','プランク','サイドプランク']
+};
 function bodyPart(n){
   const has=ws=>ws.some(w=>n.includes(w));
+  if(has(['アブ','クランチ','ウッドチョッパー','プランク','腹筋','レッグレイズ']))return '腹';
   if(has(['レッグ','スクワット','ブルガリアン','ランジ','カーフ','ヒップ']))return '脚';
-  if(has(['アブ','クランチ','ウッドチョッパー','プランク','腹筋','レイズ（腹']))return '腹';
-  if(has(['サイドレイズ','ショルダー','OHP','オーバーヘッドプレス','リアデルト','フロントレイズ','アップライト']))return '肩';
+  if(has(['サイドレイズ','ショルダー','OHP','オーバーヘッドプレス','リアデルト','フロントレイズ','アップライト','フェイスプル']))return '肩';
   if(has(['カール','プッシュダウン','プレスダウン','EXT','エクステンション','キックバック','スカル']))return '腕';
   if(has(['ロウ','ロー','プル','デッド','懸垂','チンニング','シュラッグ']))return '背中';
   if(has(['ベンチ','チェスト','ペック','クロス','フライ','プレス','ディップ']))return '胸';
@@ -367,21 +375,25 @@ function openExForm(e){
   const isNew=!e;
   const v=e||{name:'',weight:20,reps:'8〜10回',sets:3,rest:90,warmup:'',floorAfter:''};
   const cur=dayOf(view);
-  // 他のDayの種目を部位ごとにまとめる（同じ名前は1つに）
-  const curNames=cur.exercises.map(x=>x.name);
-  const seen=new Set(),groups={};
-  if(isNew)menu.dayList.filter(d=>d.key!==cur.key).forEach(d=>d.exercises.forEach(x=>{
-    if(seen.has(x.name)||curNames.includes(x.name))return;
-    seen.add(x.name);
-    const part=bodyPart(x.name);(groups[part]=groups[part]||[]).push(x);
-  }));
-  const pick=seen.size?`<label>他のDayの種目から選ぶ（重量なども引き継ぎ）</label>
-    <select id="fPick"><option value="">— 新しい種目を入力する —</option>
-    ${PARTS.filter(pt=>groups[pt]).map(pt=>`<optgroup label="${pt}">
-      ${groups[pt].map(x=>`<option value="${esc(x.id)}">${esc(x.name)}（${fw(x.weight)}kg）</option>`).join('')}</optgroup>`).join('')}
-    </select>`:'';
-  openModal(`<h3>${isNew?'種目を追加':'種目を編集'}</h3>${pick}
-    <label>種目名</label><input type="text" id="fName" value="${esc(v.name)}" placeholder="例：ラットプルダウン">
+  // 種目リスト：定番の種目＋今のメニューの種目＋自分で追加した種目を、部位ごとに
+  const curNames=isNew?cur.exercises.map(x=>x.name):[];
+  const custom=LS.get('fp24_customNames',[]);
+  const groups={},seen=new Set();
+  const addName=(n,part)=>{
+    if(!n||seen.has(n)||curNames.includes(n))return;
+    seen.add(n);part=part||bodyPart(n);(groups[part]=groups[part]||[]).push(n);
+  };
+  Object.entries(CATALOG).forEach(([pt,list])=>list.forEach(n=>addName(n,pt)));
+  menu.dayList.forEach(d=>d.exercises.forEach(x=>addName(x.name)));
+  custom.forEach(n=>addName(n));
+  if(!isNew&&!seen.has(v.name))addName(v.name);
+  const opts=PARTS.filter(pt=>groups[pt]).map(pt=>`<optgroup label="${pt}">
+      ${groups[pt].map(n=>`<option value="${esc(n)}" ${!isNew&&n===v.name?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('');
+  openModal(`<h3>${isNew?'種目を追加':'種目を編集'}</h3>
+    <label>種目</label>
+    <select id="fSel">${isNew?'<option value="">— 選んでください —</option>':''}${opts}
+      <option value="__new">＋ リストにない種目を追加する</option></select>
+    <input type="text" id="fName" placeholder="新しい種目名を入力" style="display:none;margin-top:8px">
     <div class="f2"><div><label>重量(kg)</label><input class="f" type="number" inputmode="decimal" step="0.5" id="fW" value="${esc(v.weight)}"></div>
       <div><label>回数</label><input type="text" id="fReps" value="${esc(v.reps)}" placeholder="8〜10回"></div></div>
     <div class="f2"><div><label>セット数</label><input class="f" type="number" inputmode="numeric" id="fSets" value="${esc(v.sets)}"></div>
@@ -390,15 +402,21 @@ function openExForm(e){
     <label>この種目のあとの移動メモ（任意）</label><input type="text" id="fFloor" value="${esc(v.floorAfter)}" placeholder="例：▼ 2階 → 1階へ移動">
     <div class="row"><button class="btn red" id="fSave">${isNew?'追加する':'保存する'}</button></div>
     <div class="row"><button class="btn" data-close>キャンセル</button></div>`);
-  const pk=$('#fPick');
-  if(pk)pk.onchange=()=>{
-    const x=findEx(pk.value);if(!x)return;
-    $('#fName').value=x.name;$('#fW').value=x.weight;$('#fReps').value=x.reps;
-    $('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||'';
+  const sel=$('#fSel');
+  sel.onchange=()=>{
+    const isOther=sel.value==='__new';
+    $('#fName').style.display=isOther?'block':'none';
+    if(isOther){$('#fName').focus();return}
+    if(!isNew)return; // 編集のときは名前だけ変える
+    // 追加のとき：メニューにある種目なら、重量・回数なども引き継ぐ
+    let x=null;menu.dayList.forEach(d=>d.exercises.forEach(y=>{if(!x&&y.name===sel.value)x=y}));
+    if(x){$('#fW').value=x.weight;$('#fReps').value=x.reps;$('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||''}
   };
   $('#fSave').onclick=()=>{
-    const name=$('#fName').value.trim();
-    if(!name){alert('種目名を入れてください');return}
+    const isOther=sel.value==='__new';
+    const name=(isOther?$('#fName').value:sel.value).trim();
+    if(!name){alert(isOther?'種目名を入れてください':'種目を選んでください');return}
+    if(isOther&&!custom.includes(name)){custom.push(name);LS.set('fp24_customNames',custom)}
     const it={name,weight:Number($('#fW').value)||0,setWeight:true,reps:$('#fReps').value.trim(),
       rest:Number($('#fRest').value)||60,warmup:$('#fWarm').value.trim(),floor:$('#fFloor').value.trim()};
     const sets=Math.max(1,Number($('#fSets').value)||3);
@@ -779,7 +797,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/24c</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
