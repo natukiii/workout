@@ -261,11 +261,14 @@ async function pullChanges(){
     if(!res.ok)return;
     const j=await res.json();
     const applied=LS.get('fp24_applied',[]);
-    const pending=(j.changes||[]).filter(c=>c&&c.id&&(c.change||c.logRows)&&!applied.includes(c.id));
+    const pending=(j.changes||[]).filter(c=>c&&c.id&&(c.change||c.logRows||c.last)&&!applied.includes(c.id));
     if(!pending.length)return;
-    if(settings.gasUrl&&apiVersion<2){setSync('⚠ GASの更新が必要です（メニュー変更が保留中）');return}
+    if(settings.gasUrl&&apiVersion<2&&pending.some(c=>!c.last)){setSync('⚠ GASの更新が必要です（メニュー変更が保留中）');return}
     for(const c of pending){
-      if(c.logRows){
+      if(c.last){
+        // メニューにない種目の「前回の値」を覚えさせる
+        Object.assign(lastByName,c.last);LS.set('fp24_last',lastByName);
+      }else if(c.logRows){
         // 履歴シートへの追加はGASにつながっているときだけ（未接続なら次回まで保留）
         if(!settings.gasUrl)continue;
         post({action:'completeDay',currentDayKey:'__none__',nextDayKey:menu.activeDay,logRows:c.logRows});
@@ -804,7 +807,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25c</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25d</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
