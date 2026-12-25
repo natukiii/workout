@@ -177,7 +177,14 @@ let settings=Object.assign({gasUrl:'',shortcut:false},LS.get('fp24_settings',{})
 let best=LS.get('fp24_best',{});
 let queue=LS.get('fp24_queue',[]);
 let view=menu.activeDay;
-const saveMenu=()=>LS.set('fp24_menu',menu);
+let lastByName=LS.get('fp24_last',{});
+const saveMenu=()=>{
+  LS.set('fp24_menu',menu);
+  menu.dayList.forEach(d=>d.exercises.forEach(x=>{
+    lastByName[x.name]={weight:x.weight,reps:x.reps,sets:x.sets,rest:x.rest,warmup:x.warmup||''};
+  }));
+  LS.set('fp24_last',lastByName);
+};
 
 const dayOf=k=>menu.dayList.find(d=>d.key===k)||menu.dayList[0];
 function findEx(id){for(const d of menu.dayList)for(const e of d.exercises)if(e.id===id)return e;return null}
@@ -409,6 +416,7 @@ function openExForm(e){
     if(isOther){$('#fName').focus();return}
     // メニューにある種目なら、前回の重量・回数・セット数・休憩・アップを引き継ぐ（追加・編集どちらでも）
     let x=null;menu.dayList.forEach(d=>d.exercises.forEach(y=>{if(!x&&y.name===sel.value&&y!==e)x=y}));
+    if(!x)x=lastByName[sel.value]||null; // 今のメニューにない種目は、前にやったときの値
     if(x){$('#fW').value=x.weight;$('#fReps').value=x.reps;$('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||''}
   };
   $('#fSave').onclick=()=>{
@@ -796,7 +804,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25b</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25c</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
