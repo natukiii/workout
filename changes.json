@@ -1801,6 +1801,21 @@
           "warmup": ""
         }
       }
+    },
+    {
+      "id": "2026-12-25-d3-dbsideraise",
+      "note": "Day3のダンベル・サイドレイズを7kg・12〜15回・休憩60秒に",
+      "change": {
+        "upsert": [
+          {
+            "id": "d3_7",
+            "weight": 7,
+            "setWeight": true,
+            "reps": "12〜15回",
+            "rest": 60
+          }
+        ]
+      }
     }
   ]
 }

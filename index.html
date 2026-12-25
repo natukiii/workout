@@ -404,6 +404,7 @@ function openExForm(e){
     <select id="fSel">${isNew?'<option value="">— 選んでください —</option>':''}${opts}
       <option value="__new">＋ リストにない種目を追加する</option></select>
     <input type="text" id="fName" placeholder="新しい種目名を入力" style="display:none;margin-top:8px">
+    <button class="btn" id="fFill" style="width:100%;margin-top:8px;height:40px;font-size:13px">↺ この種目の前回の重量・休憩を入れる</button>
     <div class="f2"><div><label>重量(kg)</label><input class="f" type="number" inputmode="decimal" step="0.5" id="fW" value="${esc(v.weight)}"></div>
       <div><label>回数</label><input type="text" id="fReps" value="${esc(v.reps)}" placeholder="8〜10回"></div></div>
     <div class="f2"><div><label>セット数</label><input class="f" type="number" inputmode="numeric" id="fSets" value="${esc(v.sets)}"></div>
@@ -413,14 +414,19 @@ function openExForm(e){
     <div class="row"><button class="btn red" id="fSave">${isNew?'追加する':'保存する'}</button></div>
     <div class="row"><button class="btn" data-close>キャンセル</button></div>`);
   const sel=$('#fSel');
+  $('#fFill').onclick=()=>fillFrom(sel.value,true);
+  const fillFrom=(name,showMsg)=>{
+    let x=null;menu.dayList.forEach(d=>d.exercises.forEach(y=>{if(!x&&y.name===name&&y!==e)x=y}));
+    if(!x)x=lastByName[name]||null;
+    if(!x){if(showMsg)alert('この種目の前回の記録がありません');return}
+    $('#fW').value=x.weight;$('#fReps').value=x.reps;$('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||'';
+  };
   sel.onchange=()=>{
     const isOther=sel.value==='__new';
     $('#fName').style.display=isOther?'block':'none';
     if(isOther){$('#fName').focus();return}
-    // メニューにある種目なら、前回の重量・回数・セット数・休憩・アップを引き継ぐ（追加・編集どちらでも）
-    let x=null;menu.dayList.forEach(d=>d.exercises.forEach(y=>{if(!x&&y.name===sel.value&&y!==e)x=y}));
-    if(!x)x=lastByName[sel.value]||null; // 今のメニューにない種目は、前にやったときの値
-    if(x){$('#fW').value=x.weight;$('#fReps').value=x.reps;$('#fSets').value=x.sets;$('#fRest').value=x.rest;$('#fWarm').value=x.warmup||''}
+    // 前回の重量・回数・セット数・休憩・アップを引き継ぐ（追加・編集どちらでも）
+    fillFrom(sel.value,false);
   };
   $('#fSave').onclick=()=>{
     const isOther=sel.value==='__new';
@@ -807,7 +813,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25d</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25e</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
