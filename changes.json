@@ -1816,6 +1816,24 @@
           }
         ]
       }
+    },
+    {
+      "id": "2026-12-28-weights",
+      "note": "12/21・12/25の記録から次回重量を更新",
+      "change": {
+        "upsert": [
+          {
+            "id": "d3_5",
+            "weight": 25,
+            "setWeight": true
+          },
+          {
+            "id": "d1_6",
+            "weight": 15,
+            "setWeight": true
+          }
+        ]
+      }
     }
   ]
 }

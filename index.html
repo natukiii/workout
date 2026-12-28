@@ -602,7 +602,10 @@ function makeImage(d,snap){
   x.fillStyle='#111';x.fillRect(0,0,W,H);
   x.fillStyle='#d32f2f';x.fillRect(0,0,W,220);
   x.fillStyle='#fff';x.font='bold 34px '+F;x.fillText('WORKOUT LOG',60,72);
-  x.font='bold 62px '+F;x.fillText(d.title||d.tabLabel,60,160);
+  // タイトルが長いときは横幅に収まるまで文字を小さくする
+  const ttl=d.title||d.tabLabel;let fs=62;
+  do{x.font='bold '+fs+'px '+F;fs-=2}while(x.measureText(ttl).width>W-120&&fs>28);
+  x.fillText(ttl,60,160);
   x.font='32px '+F;x.textAlign='right';x.fillText(todayStr(),W-60,72);x.textAlign='left';
   let y=300;
   snap.forEach(ex=>{
@@ -813,7 +816,7 @@ $('#setBtn').onclick=()=>{
     <div class="row"><button class="btn" id="reloadBtn">スプレッドシートから再読み込み</button></div>
     <div class="row"><button class="btn" id="resetBtn">端末データを初期化</button></div>
     <div class="row"><button class="btn" data-close>閉じる</button></div>
-    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/25e</p>`);
+    <p class="hint">未送信：${queue.length}件 ・ アプリ版：12/28</p>`);
   $('#saveSet').onclick=async()=>{
     const wasEmpty=!settings.gasUrl;
     const url=$('#gasIn').value.trim();
